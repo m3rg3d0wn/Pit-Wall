@@ -1,4 +1,4 @@
-/* pit-wall-card v1.10.2
+/* pit-wall-card v1.10.3
  * A playful illustrated F1 card: a little floodlit circuit scene where the
  * start lights fill up as race weekend gets closer, the championship top three
  * wait on the grid in team colours, and during a live session (or replay) the
@@ -11,18 +11,20 @@
  * Pirelli tyre compound sidewalls, automatic f1_sensor entity auto-discovery
  * (supports both sensor.f1_* and newer prefixed sensor.f1_race_f1_* names),
  * selectable °F / °C forecast units (Auto from HA, °F/mph, or °C/km/h),
+ * selectable 12h / 24h time format (Auto from HA, 12h, or 24h),
  * timing tower driver_positions fallback + full-field toggle, graceful
  * unavailable-feed handling with season calendar fallback,
  * plus optional Race Lights / TV Backlight pill & On/Off toggle.
  * All artwork is original and drawn in code as SVG. Built for the f1_sensor
  * integration (Nicxe/f1_sensor) entity layout.
  */
-const PWC_VERSION = '1.10.2';
+const PWC_VERSION = '1.10.3';
 const PWC_REVEAL_KEY = 'pwc_revealed_rounds_v1';
 const PWC_SHIELD_KEY = 'pwc_shield_enabled_v1';
 const PWC_DELAY_KEY = 'pwc_shield_hours_v1';
 const PWC_SCOPE_KEY = 'pwc_shield_scope_v1';
 const PWC_UNIT_KEY = 'pwc_temp_unit_v1';
+const PWC_TIME_KEY = 'pwc_time_format_v1';
 const PWC_TOWER_KEY = 'pwc_tower_full_v1';
 const DEFAULT_SHIELD_SCOPE = { practice: false, quali: true, sprint: true, race: true, standings: true };
 
@@ -506,6 +508,7 @@ class PitWallCard extends HTMLElement {
       leds: '', leds_active: '',
       lights: {},
       temperature_unit: 'auto',
+      time_format: 'auto',
       show_full_tower: false,
       spoiler_shield: true, spoiler_delay_hours: 48, race_duration_hours: 2, spoiler_scope: {},
       replay: {}, delay: {},
@@ -523,6 +526,7 @@ class PitWallCard extends HTMLElement {
     this._shieldHours = this._loadShieldHours();
     this._shieldScope = this._loadShieldScope();
     this._tempUnit = this._loadTempUnit();
+    this._timeFmt = this._loadTimeFmt();
     this._towerFull = this._loadTowerFull();
     this._c.replay = Object.assign({
       status: 'sensor.f1_replay_status', year: 'select.f1_replay_year', session: 'select.f1_replay_session',
@@ -663,8 +667,54 @@ class PitWallCard extends HTMLElement {
   _a(e, k) { const s = this._st(e); return s && s.attributes ? s.attributes[k] : undefined; }
   _ok(e) { return !BAD.includes(this._v(e)); }
   _tz() { return (this._hass.config && this._hass.config.time_zone) || undefined; }
-  _fmt(d, o) { try { return new Intl.DateTimeFormat('en-US', Object.assign({ timeZone: this._tz() }, o)).format(d); } catch (e) { return new Intl.DateTimeFormat('en-US', o).format(d); } }
+  _normTimeFmt(f) {
+    const s = String(f || 'auto').trim().toLowerCase();
+    if (s === '24' || s === '24h' || s === '24hr' || s === 'hour24') return '24h';
+    if (s === '12' || s === '12h' || s === '12hr' || s === 'hour12' || s === 'ampm') return '12h';
+    return 'auto';
+  }
+  _loadTimeFmt() {
+    const rawCfg = this._rawConfig && this._rawConfig.time_format;
+    const cfg = this._normTimeFmt(rawCfg != null ? rawCfg : this._c.time_format);
+    try {
+      const saved = typeof localStorage !== 'undefined' && localStorage.getItem(PWC_TIME_KEY);
+      if (saved) return this._normTimeFmt(saved);
+    } catch (_) {}
+    return cfg;
+  }
+  _saveTimeFmt() {
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem(PWC_TIME_KEY, this._timeFmt || 'auto'); } catch (_) {}
+  }
+  _use24h() {
+    if (this._timeFmt === '24h') return true;
+    if (this._timeFmt === '12h') return false;
+    // HA profile setting: '12', '24', 'language' (follow HA language) or 'system' (follow the browser).
+    const loc = this._hass && this._hass.locale;
+    const tf = loc && loc.time_format;
+    if (tf === '24') return true;
+    if (tf === '12') return false;
+    try {
+      const lang = tf === 'system' ? undefined : ((loc && loc.language) || (this._hass && this._hass.language) || undefined);
+      return !new Intl.DateTimeFormat(lang, { hour: 'numeric' }).resolvedOptions().hour12;
+    } catch (_) {
+      return false;
+    }
+  }
+  _fmt(d, o) {
+    const use24 = this._use24h();
+    const loc = use24 ? 'en-GB' : 'en-US';
+    const opts = Object.assign({ timeZone: this._tz() }, o);
+    if (opts.hour) {
+      opts.hour12 = !use24;
+      opts.hour = use24 ? '2-digit' : 'numeric';
+    }
+    try { return new Intl.DateTimeFormat(loc, opts).format(d); } catch (e) { delete opts.timeZone; return new Intl.DateTimeFormat(loc, opts).format(d); }
+  }
   _when(d) { return `${this._fmt(d, { weekday: 'short' })} ${this._fmt(d, { hour: 'numeric', minute: '2-digit' })}`; }
+  _sessTime(d) {
+    const t = this._fmt(d, { hour: 'numeric', minute: '2-digit' });
+    return this._use24h() ? t : t.replace(':00', '').replace(' ', '').toLowerCase();
+  }
 
   _teams() {
     if (this._teamCache && this._teamCache.k === this._v(this._c.driver_list) + this._v(this._c.driver_standings)) return this._teamCache;
@@ -1178,7 +1228,7 @@ class PitWallCard extends HTMLElement {
 
     const statusP = live ? this._liveStatus(mode, top, sp, rp) : this._nextStatus(now, raceName, nextS, raceS);
     const wkP = wk.length && !rp ? `<div class="panel" data-act="more" data-e="${esc(c.next_race)}"><h3>Race weekend<span class="sp"></span><span style="text-transform:none;letter-spacing:0;font-weight:500">${esc(this._a(c.next_race, 'circuit_locality') || '')}</span></h3>
-      <div class="wk" style="--n:${wk.length}">${wk.map((s) => `<div class="s ${s.state} ${s.key === 'race' ? 'race' : ''}"><span class="muted" style="${s.state === 'live' ? 'color:#fff' : ''}">${this._fmt(s.start, { weekday: 'short' })}</span><b>${esc(s.short)}</b>${s.state === 'live' ? 'LIVE' : this._fmt(s.start, { hour: 'numeric', minute: '2-digit' }).replace(':00', '').replace(' ', '').toLowerCase()}</div>`).join('')}</div></div>` : '';
+      <div class="wk" style="--n:${wk.length}">${wk.map((s) => `<div class="s ${s.state} ${s.key === 'race' ? 'race' : ''}"><span class="muted" style="${s.state === 'live' ? 'color:#fff' : ''}">${this._fmt(s.start, { weekday: 'short' })}</span><b>${esc(s.short)}</b>${s.state === 'live' ? 'LIVE' : this._sessTime(s.start)}</div>`).join('')}</div></div>` : '';
     const standP = this._standings(sp);
     const podP = this._podium(sp);
     const factsP = rp ? this._replayFacts(rp) : this._facts();
@@ -1414,7 +1464,10 @@ class PitWallCard extends HTMLElement {
     if (rp.circuit) rows.push(['Circuit', rp.circuit]);
     if (rp.localMin != null) {
       const h = Math.floor(rp.localMin / 60), mi = rp.localMin % 60;
-      rows.push(['Track time', `${(h % 12) || 12}:${String(mi).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'} local`]);
+      const tStr = this._use24h()
+        ? `${String(h).padStart(2, '0')}:${String(mi).padStart(2, '0')}`
+        : `${(h % 12) || 12}:${String(mi).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+      rows.push(['Track time', `${tStr} local`]);
     }
     const air = Number(this._a(tw, 'air_temperature')), trk = Number(this._a(tw, 'track_temperature'));
     if (!isNaN(air) && this._ok(tw)) {
@@ -1564,6 +1617,9 @@ class PitWallCard extends HTMLElement {
       <div class="sec"><h4>Forecast Units<span class="sp"></span><span style="text-transform:none;letter-spacing:0">${this._useCelsius() ? '°C / km/h' : '°F / mph'}</span></h4>
         <div class="btns">${[['auto', 'Auto (HA)'], ['F', '°F / mph'], ['C', '°C / km/h']].map(([u, lbl]) => `<button class="b ${this._tempUnit === u ? 'sel' : ''}" data-unit="${u}">${esc(lbl)}</button>`).join('')}</div>
       </div>
+      <div class="sec"><h4>Time Format<span class="sp"></span><span style="text-transform:none;letter-spacing:0">${this._use24h() ? '24h' : '12h (AM/PM)'}</span></h4>
+        <div class="btns">${[['auto', 'Auto (HA)'], ['12h', '12h (AM/PM)'], ['24h', '24h']].map(([f, lbl]) => `<button class="b ${this._timeFmt === f ? 'sel' : ''}" data-timefmt="${f}">${esc(lbl)}</button>`).join('')}</div>
+      </div>
       ${this._st(c.no_spoiler) ? `<div class="sec"><h4>Live no-spoiler mode<span class="sp"></span><button class="b ${ns ? 'on' : ''}" data-toggle="${esc(c.no_spoiler)}">${ns ? 'On' : 'Off'}</button></h4><p>While on, live timing stays off during sessions, so the lights and this card won't follow the session.</p></div>` : ''}
     </div>`;
     if (html !== this._sheetHtml) {
@@ -1640,6 +1696,14 @@ class PitWallCard extends HTMLElement {
       this._saveTempUnit();
       this._render();
       this._say(`Units: ${this._tempUnit === 'auto' ? 'Auto (' + (this._useCelsius() ? '°C' : '°F') + ')' : (this._tempUnit === 'C' ? '°C / km/h' : '°F / mph')}`);
+      return;
+    }
+    if ((el = t('[data-timefmt]'))) {
+      e.stopPropagation();
+      this._timeFmt = this._normTimeFmt(el.dataset.timefmt);
+      this._saveTimeFmt();
+      this._render();
+      this._say(`Time format: ${this._timeFmt === 'auto' ? 'Auto (' + (this._use24h() ? '24h' : '12h') + ')' : this._timeFmt}`);
       return;
     }
     if ((el = t('[data-tower-toggle]'))) {
