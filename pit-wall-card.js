@@ -1,22 +1,22 @@
 /* pit-wall-card v1.10.3
-- A playful illustrated F1 card: a little floodlit circuit scene where the
-- start lights fill up as race weekend gets closer, the championship top three
-- wait on the grid in team colours, and during a live session (or replay) the
-- live top three race past the grandstand. A marshal waves the real track flag,
-- the LED ticker scrolls race control, and the side panels show the weekend
-- schedule, standings, last race podium, circuit facts and the season so far.
-- Race-week Spoiler Shield: user-configurable scope (Practice, Quali, Sprint,
-- Race, Standings), configurable post-race delay (default 48h), master On/Off
-- toggle, and per-round Reveal / Re-hide. Modern F1 car artwork with live
-- Pirelli tyre compound sidewalls, automatic f1_sensor entity auto-discovery
-- (supports both sensor.f1_* and newer prefixed sensor.f1_race_f1_* names),
-- selectable °F / °C forecast units (Auto from HA, °F/mph, or °C/km/h),
-- selectable 12h / 24h time format (Auto from HA, 12h, or 24h),
-- timing tower driver_positions fallback + full-field toggle, graceful
-- unavailable-feed handling with season calendar fallback,
-- plus optional Race Lights / TV Backlight pill & On/Off toggle.
-- All artwork is original and drawn in code as SVG. Built for the f1_sensor
-- integration (Nicxe/f1_sensor) entity layout.
+ * A playful illustrated F1 card: a little floodlit circuit scene where the
+ * start lights fill up as race weekend gets closer, the championship top three
+ * wait on the grid in team colours, and during a live session (or replay) the
+ * live top three race past the grandstand. A marshal waves the real track flag,
+ * the LED ticker scrolls race control, and the side panels show the weekend
+ * schedule, standings, last race podium, circuit facts and the season so far.
+ * Race-week Spoiler Shield: user-configurable scope (Practice, Quali, Sprint,
+ * Race, Standings), configurable post-race delay (default 48h), master On/Off
+ * toggle, and per-round Reveal / Re-hide. Modern F1 car artwork with live
+ * Pirelli tyre compound sidewalls, automatic f1_sensor entity auto-discovery
+ * (supports both sensor.f1_* and newer prefixed sensor.f1_race_f1_* names),
+ * selectable °F / °C forecast units (Auto from HA, °F/mph, or °C/km/h),
+ * selectable 12h / 24h time format (Auto from HA, 12h, or 24h),
+ * timing tower driver_positions fallback + full-field toggle, graceful
+ * unavailable-feed handling with season calendar fallback,
+ * plus optional Race Lights / TV Backlight pill & On/Off toggle.
+ * All artwork is original and drawn in code as SVG. Built for the f1_sensor
+ * integration (Nicxe/f1_sensor) entity layout.
  */
 const PWC_VERSION = '1.10.3';
 const PWC_REVEAL_KEY = 'pwc_revealed_rounds_v1';
@@ -688,11 +688,13 @@ class PitWallCard extends HTMLElement {
   _use24h() {
     if (this._timeFmt === '24h') return true;
     if (this._timeFmt === '12h') return false;
-    const tf = this._hass && this._hass.locale && this._hass.locale.time_format;
+    // HA profile setting: '12', '24', 'language' (follow HA language) or 'system' (follow the browser).
+    const loc = this._hass && this._hass.locale;
+    const tf = loc && loc.time_format;
     if (tf === '24') return true;
     if (tf === '12') return false;
     try {
-      const lang = (this._hass && this._hass.locale && this._hass.locale.language) || (typeof navigator !== 'undefined' && navigator.language) || 'en-US';
+      const lang = tf === 'system' ? undefined : ((loc && loc.language) || (this._hass && this._hass.language) || undefined);
       return !new Intl.DateTimeFormat(lang, { hour: 'numeric' }).resolvedOptions().hour12;
     } catch (_) {
       return false;
@@ -1235,7 +1237,7 @@ class PitWallCard extends HTMLElement {
     if (!this._slots) {
       this._main.innerHTML = `<div id="s-hdr" class="hdr"></div>
         <div class="left"><div class="scenewrap" id="s-scene"></div><div class="duo" id="s-duo"></div></div>
-        <div class="right"><div class="col" id="s-right"></div><div class="season" id="s-season"></div></div>`;
+        <div class="right"><div class="col" id="s-right"></div><div id="s-season"></div></div>`;
       this._slots = {};
       ['hdr', 'scene', 'duo', 'right', 'season'].forEach((k) => { this._slots[k] = { el: this.shadowRoot.getElementById('s-' + k), html: null }; });
     }
