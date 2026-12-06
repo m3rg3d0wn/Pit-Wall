@@ -1,4 +1,4 @@
-/* pit-wall-card v1.10.4
+/* pit-wall-card v1.10.5
  * A playful illustrated F1 card: a little floodlit circuit scene where the
  * start lights fill up as race weekend gets closer, the championship top three
  * wait on the grid in team colours, and during a live session (or replay) the
@@ -19,7 +19,7 @@
  * All artwork is original and drawn in code as SVG. Built for the f1_sensor
  * integration (Nicxe/f1_sensor) entity layout.
  */
-const PWC_VERSION = '1.10.4';
+const PWC_VERSION = '1.10.5';
 const PWC_REVEAL_KEY = 'pwc_revealed_rounds_v1';
 const PWC_SHIELD_KEY = 'pwc_shield_enabled_v1';
 const PWC_DELAY_KEY = 'pwc_shield_hours_v1';
@@ -1350,7 +1350,8 @@ class PitWallCard extends HTMLElement {
         tickerColor = flag === 'RED' ? '#FF4A3D' : (flag === 'YELLOW' || flag === 'SC' || flag === 'VSC') ? '#FFD400' : '#FFB000';
       }
     } else if (focus) {
-      cars = gridCars(sp.hideStandings ? this._mysteryCars() : this._champTop());
+      const pod = sp.hidePodium ? this._mysteryCars() : this._lastPodium();
+      cars = gridCars(pod.length ? pod : (sp.hideStandings ? this._mysteryCars() : this._champTop()));
       lights = 0;
       const cc = String(focus.race.countryCode || 'F1').toUpperCase().slice(0, 3);
       board = [cc, focus.mode === 'shielded' ? 'SHIELD' : 'FINAL', `R${round || '?'}`];
@@ -1452,10 +1453,11 @@ class PitWallCard extends HTMLElement {
   }
   _lastPodium() {
     return (this._a(this._c.last_race, 'results') || []).slice(0, 3).map((r) => {
-      const drv = r.driver || r.Driver || {}, con = r.constructor || r.Constructor || {};
-      const d = this._drv(drv.code, con.constructorId);
-      return { tla: drv.code, color: d.color, num: r.number || drv.permanentNumber };
-    });
+      const drv = (r && (r.driver || r.Driver)) || {}, con = (r && (r.constructor || r.Constructor)) || {};
+      const tla = drv.code || '';
+      const d = this._drv(tla, con.constructorId);
+      return { tla, color: d.color, num: (r && r.number) || d.num || drv.permanentNumber || '' };
+    }).filter((x) => x.tla);
   }
   _boardLeft(ms) {
     if (ms <= 0) return 'NOW';
