@@ -68,8 +68,8 @@ All `f1_sensor` entities are **auto-discovered automatically** (works with both 
 type: custom:pit-wall-card
 title: Pit Wall
 temperature_unit: auto        # auto (matches HA system units), F (°F / mph), or C (°C / km/h) — alias: units: metric | imperial
-time_format: auto             # auto (follows your HA profile time format), 12h (2:30 pm), or 24h (14:30) — also switchable in the settings drawer
 show_full_tower: false        # Show full field timing tower by default during live sessions (also toggleable in UI)
+offseason_switch_days: 30     # Keep showing the season finale until N days before next season Round 1 (0 to switch immediately)
 spoiler_shield: true          # Default On/Off state for new browsers
 spoiler_delay_hours: 48       # Default post-race hide duration (1–168)
 spoiler_scope:                # Default categories to shield
@@ -125,6 +125,18 @@ lights:
 ```
 
 You can now turn your TV LEDs Race Lights **On / Off** directly inside the card's **Replay & delay** drawer!
+
+---
+
+## Complete Home Assistant Motorsport Suite
+
+Love race-day dashboards & synced TV backlights? Check out the full trilogy:
+
+| Series | Dashboard Card & Race Lights Blueprint | Sensor Integration |
+| --- | --- | --- |
+| **Formula 1** | [**Pit Wall (F1)**](https://github.com/m3rg3d0wn/Pit-Wall) | [`Nicxe/f1_sensor`](https://github.com/Nicxe/f1_sensor) |
+| **NASCAR (Cup / Xfinity / Truck)** | [**Pit Road (NASCAR)**](https://github.com/m3rg3d0wn/Pit-Road) | [**`nascar-sensor`**](https://github.com/m3rg3d0wn/nascar-sensor) *(no API key)* |
+| **IndyCar (NTT INDYCAR & INDY NXT)** | [**Pit Lane (IndyCar)**](https://github.com/m3rg3d0wn/Pit-Lane) | [**`indycar-sensor`**](https://github.com/m3rg3d0wn/indycar-sensor) *(no API key)* |
 
 ---
 
