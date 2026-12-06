@@ -1,4 +1,4 @@
-/* pit-wall-card v1.10.6
+/* pit-wall-card v1.10.7
  * A playful illustrated F1 card: a little floodlit circuit scene where the
  * start lights fill up as race weekend gets closer, the championship top three
  * wait on the grid in team colours, and during a live session (or replay) the
@@ -19,7 +19,7 @@
  * All artwork is original and drawn in code as SVG. Built for the f1_sensor
  * integration (Nicxe/f1_sensor) entity layout.
  */
-const PWC_VERSION = '1.10.6';
+const PWC_VERSION = '1.10.7';
 const PWC_REVEAL_KEY = 'pwc_revealed_rounds_v1';
 const PWC_SHIELD_KEY = 'pwc_shield_enabled_v1';
 const PWC_DELAY_KEY = 'pwc_shield_hours_v1';
@@ -396,7 +396,7 @@ text-shadow:0 1px 0 #B8BCCB,0 2px 0 #9DA2B3,0 3px 0 #82889B,0 6px 10px rgba(0,0,
 .foot{font-size:10.5px;margin-top:8px;opacity:.5;display:flex;gap:10px;justify-content:flex-end}
 .right,.col{display:flex;flex-direction:column;gap:12px;min-width:0}
 .right{container-type:inline-size}
-@container (min-width: 900px){
+@container (min-width: 620px){
   .grid{grid-template-columns:minmax(0,1.6fr) minmax(330px,1fr);grid-template-rows:auto minmax(0,1fr);column-gap:16px;row-gap:12px}
   .hdr{grid-column:1 / -1}
   .left{grid-column:1;grid-row:2;display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0}
@@ -413,7 +413,10 @@ text-shadow:0 1px 0 #B8BCCB,0 2px 0 #9DA2B3,0 3px 0 #82889B,0 6px 10px rgba(0,0,
   }
 }
 @container (max-width: 760px){.sea .rd{font-size:8.5px}.sea .rd .w{letter-spacing:-.02em}.sea .rd .o{width:19px;height:19px;font-size:8.5px}.sea::before{top:9px}}
-@container (max-width: 899px){.left{display:contents}.hdr{order:0}.scenewrap{order:1}.right{order:2}.duo{order:3}}
+/* unfolded foldables and small tablets (620-899px) get the wide layout with balanced columns */
+@container (min-width: 620px) and (max-width: 899px){.grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:12px;align-items:start}
+  .card{height:auto;display:block}.left{align-self:start}.scenewrap{flex:none;min-height:0}.scene{height:auto;width:100%}.right{overflow:visible}}
+@container (max-width: 619px){.left{display:contents}.hdr{order:0}.scenewrap{order:1}.right{order:2}.duo{order:3}}
 @container (max-width: 520px){.card{padding:12px}.title{font-size:25px}.duo{grid-template-columns:1fr}.scenewrap{margin:2px -6px 0}
   .sea{grid-template-columns:repeat(12,minmax(0,1fr));row-gap:8px}.sea::before{display:none}.wk .s{padding:6px 2px}.wk .s b{font-size:12.5px}.wk{gap:4px}.cd .u b{font-size:21px}.cd .u{min-width:40px}}
 /* sheet */
