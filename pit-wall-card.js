@@ -1,4 +1,4 @@
-/* pit-wall-card v1.10.5
+/* pit-wall-card v1.10.6
  * A playful illustrated F1 card: a little floodlit circuit scene where the
  * start lights fill up as race weekend gets closer, the championship top three
  * wait on the grid in team colours, and during a live session (or replay) the
@@ -19,7 +19,7 @@
  * All artwork is original and drawn in code as SVG. Built for the f1_sensor
  * integration (Nicxe/f1_sensor) entity layout.
  */
-const PWC_VERSION = '1.10.5';
+const PWC_VERSION = '1.10.6';
 const PWC_REVEAL_KEY = 'pwc_revealed_rounds_v1';
 const PWC_SHIELD_KEY = 'pwc_shield_enabled_v1';
 const PWC_DELAY_KEY = 'pwc_shield_hours_v1';
@@ -1215,15 +1215,17 @@ class PitWallCard extends HTMLElement {
       || (nextRound === '1' && isFinite(msUntilNext) && msUntilNext > switchDays * 864e5);
     if (switchDays > 0 && isNextSeason && isFinite(msUntilNext) && msUntilNext > switchDays * 864e5) {
       const seasonRaces = this._a(c.season, 'races') || [];
-      let finale = null;
-      if (curSeason && nextSeason && nextSeason > curSeason && seasonRaces.length) {
-        finale = this._parseSeasonRace(seasonRaces[seasonRaces.length - 1]);
-      }
-      if (!finale) finale = this._lastRaceMeta();
-      if (finale && (!isFinite(finale.raceStart) || nowMs >= finale.raceStart)) {
+      const schedFinale = (curSeason && nextSeason && nextSeason > curSeason && seasonRaces.length)
+        ? this._parseSeasonRace(seasonRaces[seasonRaces.length - 1])
+        : null;
+      const lastMeta = this._lastRaceMeta();
+      const pendingFinale = (schedFinale && lastMeta && String(lastMeta.round) !== String(schedFinale.round)) ? schedFinale : null;
+      const race = lastMeta || schedFinale;
+      if (race && (!isFinite(race.raceStart) || nowMs >= race.raceStart)) {
         return {
           mode: 'offseason',
-          race: finale,
+          race,
+          pendingFinale,
           nextSeasonStart: new Date(nextStart),
           nextSeasonName: nextName,
           nextSeasonYear: nextSeason || '',
@@ -1354,13 +1356,18 @@ class PitWallCard extends HTMLElement {
       cars = gridCars(pod.length ? pod : (sp.hideStandings ? this._mysteryCars() : this._champTop()));
       lights = 0;
       const cc = String(focus.race.countryCode || 'F1').toUpperCase().slice(0, 3);
-      board = [cc, focus.mode === 'shielded' ? 'SHIELD' : 'FINAL', `R${round || '?'}`];
+      board = [cc, focus.mode === 'shielded' ? 'SHIELD' : (focus.pendingFinale ? 'RESULT' : 'FINAL'), `R${round || '?'}`];
       const parts = [];
       if (focus.mode === 'shielded') {
         parts.push(`SPOILER SHIELD ACTIVE · ${shortGP(focus.race.raceName).toUpperCase()} RESULTS REVEAL IN ${this._fmtShieldLeft(sp.remainingMs).toUpperCase()}`);
         tickerColor = '#FFD400';
       } else {
-        parts.push(`${focus.race.season ? focus.race.season + ' ' : ''}SEASON FINALE: ${focus.race.raceName.toUpperCase()}`);
+        if (focus.pendingFinale) {
+          parts.push(`LATEST RESULTS: ${focus.race.raceName.toUpperCase()}`);
+          parts.push(`AWAITING OFFICIAL ${shortGP(focus.pendingFinale.raceName).toUpperCase()} RESULTS`);
+        } else {
+          parts.push(`${focus.race.season ? focus.race.season + ' ' : ''}SEASON FINALE: ${focus.race.raceName.toUpperCase()}`);
+        }
         const lastWin = (this._a(c.last_race, 'results') || [])[0];
         if (!sp.hidePodium && lastWin) parts.push(`LAST TIME OUT: ${(this._a(c.last_race, 'race_name') || '').toUpperCase()} WON BY ${(lastWin.driver || lastWin.Driver || {}).familyName || ''}`.toUpperCase());
         if (!sp.hideStandings) {
@@ -1407,7 +1414,7 @@ class PitWallCard extends HTMLElement {
     const subTag = rp
       ? ` · <b style="color:#FF8A80">Replay${rp.year ? ' ' + esc(rp.year) : ''} ${esc(shortGP(rp.meeting))}</b>`
       : (focus && focus.mode === 'offseason'
-        ? ' · <b style="color:#C9CCD8">Season finale</b>'
+        ? ` · <b style="color:#C9CCD8">${focus.pendingFinale ? 'Latest results' : 'Season finale'}</b>`
         : (raceWeek && !live ? ' · <b style="color:#FFD866">Race week</b>' : ''));
     const hdr = `<div class="title" title="Pit Wall Card v${PWC_VERSION}">PIT <i>WALL</i></div>
       <div class="sub muted">${round ? `Round ${esc(round)}${total ? ' of ' + esc(total) : ''}` : ''}${subTag}</div>
@@ -1525,9 +1532,13 @@ class PitWallCard extends HTMLElement {
       const nextLine = focus.nextSeasonName && focus.daysUntilNext
         ? `<div class="line muted">${esc(focus.nextSeasonYear || 'Next')} season opens in <b style="color:#F2F3F7">${esc(focus.daysUntilNext)} days</b> · ${esc(shortGP(focus.nextSeasonName))}${nextDateTxt ? ` (${esc(nextDateTxt)})` : ''}</div>`
         : '';
-      return `<div class="panel status" data-act="more" data-e="${esc(c.last_race)}"><div class="k">${esc(r.season ? r.season + ' Season Finale' : 'Season Finale')}</div>
+      const kLabel = focus.pendingFinale ? 'Latest results' : (r.season ? `${r.season} Season Finale` : 'Season Finale');
+      const statusMsg = focus.pendingFinale
+        ? `Awaiting official ${esc(focus.pendingFinale.raceName)} results.`
+        : 'Season complete. See you next year!';
+      return `<div class="panel status" data-act="more" data-e="${esc(c.last_race)}"><div class="k">${esc(kLabel)}</div>
         <div class="gp">${flagEl}<b>${esc(r.raceName)}</b></div>
-        <div class="line muted">Season complete. See you next year!</div>
+        <div class="line muted">${statusMsg}</div>
         ${nextLine}</div>`;
     }
     const nrState = this._v(c.next_race);
