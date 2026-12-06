@@ -68,6 +68,7 @@ All `f1_sensor` entities are **auto-discovered automatically** (works with both 
 type: custom:pit-wall-card
 title: Pit Wall
 temperature_unit: auto        # auto (matches HA system units), F (°F / mph), or C (°C / km/h) — alias: units: metric | imperial
+time_format: auto             # auto (follows your HA profile time format), 12h (2:30 pm), or 24h (14:30) — also switchable in the settings drawer
 show_full_tower: false        # Show full field timing tower by default during live sessions (also toggleable in UI)
 offseason_switch_days: 30     # Keep showing the season finale until N days before next season Round 1 (0 to switch immediately)
 spoiler_shield: true          # Default On/Off state for new browsers
